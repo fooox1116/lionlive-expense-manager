@@ -10,7 +10,7 @@ import type {
 // Default model
 // ---------------------------------------------------------------------------
 
-export const DEFAULT_MODEL = "claude-sonnet-4-20250514";
+export const DEFAULT_MODEL = "moonshot-v1-128k-vision";
 
 // ---------------------------------------------------------------------------
 // Extraction prompt
@@ -273,6 +273,37 @@ export async function extractReceiptData(
         });
 
         responseText = response.choices[0]?.message?.content ?? "";
+      } else if (model.startsWith("moonshot")) {
+        // Kimi / Moonshot AI - uses OpenAI-compatible API
+        const client = new OpenAI({
+          apiKey: process.env.MOONSHOT_API_KEY,
+          baseURL: "https://api.moonshot.cn/v1",
+        });
+
+        const response = await client.chat.completions.create({
+          model,
+          max_tokens: 1024,
+          messages: [
+            { role: "system", content: EXTRACTION_SYSTEM_PROMPT },
+            {
+              role: "user",
+              content: [
+                {
+                  type: "image_url",
+                  image_url: {
+                    url: `data:${mimeType};base64,${imageBase64}`,
+                  },
+                },
+                {
+                  type: "text",
+                  text: "Extract all receipt data from this image. Return only JSON.",
+                },
+              ],
+            },
+          ],
+        });
+
+        responseText = response.choices[0]?.message?.content ?? "";
       } else {
         throw new Error(`Unsupported model: ${model}`);
       }
@@ -339,6 +370,24 @@ export async function classifyExpense(
 
         const response = await client.chat.completions.create({
           model,
+          max_tokens: 1024,
+          messages: [
+            {
+              role: "user",
+              content: prompt,
+            },
+          ],
+        });
+
+        responseText = response.choices[0]?.message?.content ?? "";
+      } else if (model.startsWith("moonshot")) {
+        const client = new OpenAI({
+          apiKey: process.env.MOONSHOT_API_KEY,
+          baseURL: "https://api.moonshot.cn/v1",
+        });
+
+        const response = await client.chat.completions.create({
+          model: model.replace("-vision", ""),
           max_tokens: 1024,
           messages: [
             {
